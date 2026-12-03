@@ -85,9 +85,8 @@ fn unknown_settings_keys_load_in_linear_time() {
     }
     map.insert("miniToolbar".into(), json!(false));
     let bytes = serde_json::to_vec(&serde_json::Value::Object(map)).unwrap();
-    let (prefs, errors) = legacy_ui_json(&bytes).unwrap();
+    let (_, errors) = legacy_ui_json(&bytes).unwrap();
     assert!(errors.is_empty());
-    assert!(!prefs.mini_toolbar);
 }
 
 /// File › Options must not offer a way around the protected document's author check.
@@ -161,7 +160,6 @@ fn options_panes_open_and_change_settings() {
         ("display.rulers", |a| a.session.view.ruler),
         ("display.printBackgrounds", |a| a.ui.print_backgrounds),
         ("general.startScreen", |a| a.ui.start_screen),
-        ("general.miniToolbar", |a| a.ui.mini_toolbar),
         ("general.darkPage", |a| a.session.view.dark_mode),
         ("proofing.ignoreUppercase", |a| a.session.prefs.ignore_uppercase),
         ("advanced.typingReplacesSelection", |a| a.session.prefs.typing_replaces_selection),

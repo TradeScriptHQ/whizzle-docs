@@ -247,7 +247,6 @@ impl<'a> OptionsModel<'a> {
                 ("general.theme", Choice(ui.theme.code().to_string())),
                 ("general.interfaceSize", Choice(size)),
                 ("general.paperColor", Choice(id_of(&prefs.paper_color))),
-                ("general.miniToolbar", Bool(ui.mini_toolbar)),
                 ("general.darkPage", Bool(view.dark_mode)),
                 ("general.showCommunity", Bool(ui.show_discord)),
                 ("general.fontDownloadNotice", Bool(ui.font_download_notice)),
@@ -338,7 +337,6 @@ impl PreferencesModel for OptionsModel<'_> {
                         RowSpec::new("general.paperColor", tl!("Screen paper color:"), RowKind::choice(&s.paper_id, owned(&s.paper))).help(tl!(
                             "Screen only. Document backgrounds, printing and exports keep their colours. Dark page and explicit Read Mode colours take precedence."
                         )),
-                        b("general.miniToolbar", tl!("Show the mini toolbar when text is selected"), app.ui.mini_toolbar),
                         b("general.darkPage", tl!("Dark page (white text on black)"), app.session.view.dark_mode)
                             .help(tl!("Show documents with their colours inverted, like View › Switch Modes. Saving, printing and PDFs are unchanged.")),
                         b("general.showCommunity", tl!("Show the community button in the title bar"), app.ui.show_discord),
@@ -630,7 +628,6 @@ impl PreferencesModel for OptionsModel<'_> {
                 Err(_) => self.run("ui.interfaceSize", json!({"value": "auto"})),
             },
             ("general.paperColor", Choice(c)) => self.run("view.paperColor", json!({"value": c})),
-            ("general.miniToolbar", Bool(v)) => self.app.ui.mini_toolbar = v,
             ("general.showCommunity", Bool(v)) => self.app.ui.show_discord = v,
             ("general.fontDownloadNotice", Bool(v)) => self.app.ui.font_download_notice = v,
             ("general.darkPage", Bool(v)) => self.run("view.darkMode", json!({"value": v})),

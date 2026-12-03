@@ -1,4 +1,3 @@
-use std::cell::RefCell;
 
 use craft::keymap::CommandRef;
 use craft::ui::contract::overlay::Anchor;
@@ -83,20 +82,7 @@ pub(crate) fn show(app: &mut WordApp, ui: &mut Ui, opener: &Response, ask: Optio
             app.canvas.focus_page(ui.ctx());
         }
     } else {
-        // The companion bar and the rows both need the app; they run one after the other, never nested.
-        let bar_visible = crate::mini_toolbar::context_menu_visible(app);
-        let cell = RefCell::new(&mut *app);
-        let mut bar = |ui: &mut Ui| {
-            if let Ok(mut app) = cell.try_borrow_mut() {
-                crate::mini_toolbar::members(&mut app, ui, false);
-            }
-        };
-        let menu = if bar_visible { menu.companion(&mut bar) } else { menu };
-        let _ = menu.show(ui, |ui, _cx| {
-            if let Ok(mut app) = cell.try_borrow_mut() {
-                rows(&mut app, ui);
-            }
-        });
+        let _ = menu.show(ui, |ui, _cx| rows(&mut *app, ui));
     }
     app.canvas.context_menu_open = open;
     if !open {

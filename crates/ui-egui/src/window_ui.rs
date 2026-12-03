@@ -268,7 +268,6 @@ impl WordApp {
             initials: _,
             options_pane: _,
             recent_count: _,
-            mini_toolbar: _,
             alignment_guides: _,
             start_screen: _,
             print_backgrounds: _,

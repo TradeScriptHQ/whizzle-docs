@@ -33,7 +33,21 @@ pub(crate) use commands::works_without_document;
 /// start screen's brand title, which WordCraft does not show.
 static APP_SIZES: std::sync::LazyLock<std::sync::Arc<craft::theme::AppSizes>> = std::sync::LazyLock::new(|| {
     use craft::theme::SizeValue;
-    let all = [("typography.display.size", 26.0), ("typography.display.line_height", 32.0)]
+    let mut sizes = vec![("typography.display.size", 26.0), ("typography.display.line_height", 32.0)];
+    // In Whizzle's Docs, menus and dialogs take Whizzle's sizes: 28-point menu rows and 13-point text.
+    if crate::embed::chromeless() {
+        sizes.extend([
+            ("size.row.menu", 28.0),
+            ("typography.body.size", 13.0),
+            ("typography.body.line_height", 18.0),
+            ("typography.body_strong.size", 13.0),
+            ("typography.body_strong.line_height", 18.0),
+            ("typography.label.size", 12.5),
+            ("typography.caption.size", 11.5),
+            ("space.pad.dialog", 16.0),
+        ]);
+    }
+    let all = sizes
         .into_iter()
         .map(|(path, value)| (path.to_owned(), SizeValue::Number(value)))
         .collect();

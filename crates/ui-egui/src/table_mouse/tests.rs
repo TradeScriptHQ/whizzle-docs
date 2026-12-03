@@ -33,7 +33,6 @@ fn a_click_above_a_column_selects_it() {
     click(&mut h, at);
     assert_eq!(h.state().session.cell_range().map(|r| (r.rows, r.cols)), Some(((0, 1), (1, 1))));
     assert_eq!(h.state().session.undo_depth(), depth);
-    assert!(!crate::mini_toolbar::visible(h.state()), "no mini toolbar over the table's selection areas");
     let c = cell(&mut h, 1, 2);
     let text = screen(&mut h, c.x + c.w / 2.0, c.y + c.h / 2.0);
     click(&mut h, text);
@@ -228,7 +227,6 @@ fn dragging_across_cells_selects_their_rectangle() {
     steps(&mut h, 2);
     assert_eq!(h.state().session.cell_range().map(|r| (r.rows, r.cols)), Some(((0, 1), (1, 2))));
     assert_eq!(h.state().session.undo_depth(), depth);
-    assert!(!crate::mini_toolbar::visible(h.state()));
 }
 
 /// The "+" left of a row border adds a row there and selects it, in one undo step; over it

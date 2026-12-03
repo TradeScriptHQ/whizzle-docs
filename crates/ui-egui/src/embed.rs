@@ -4,7 +4,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use craft::theme::{ColorToken, Pins, Rgba, ThemeDef, ThemeId, builtins};
+use craft::theme::{ColorToken, Pins, RadiusSet, Rgba, ShapeSeed, ThemeDef, ThemeId, builtins};
 
 struct Embed {
     chromeless: bool,
@@ -52,17 +52,49 @@ fn pin_canvas(pins: &mut Pins, color: Rgba) {
     let tokens: &[ColorToken] = if color.0[3] == 0 {
         &[ColorToken::SurfaceCanvas, ColorToken::SurfaceCanvasPattern, ColorToken::SurfaceBackground, ColorToken::SurfacePage, ColorToken::SurfaceChrome]
     } else {
-        // The rulers' band and corner, and the panel behind them, sit on the desk too.
-        &[ColorToken::SurfaceCanvas, ColorToken::SurfaceChrome, ColorToken::SurfaceBackground, ColorToken::SurfacePanel]
+        // The rulers' band and corner sit on the desk too.
+        &[ColorToken::SurfaceCanvas, ColorToken::SurfaceChrome, ColorToken::SurfaceBackground]
     };
     for token in tokens {
         pins.refs.remove(token);
         pins.colors.insert(*token, color);
     }
-    // The paper lies flat on the desk: no drop shadow.
-    pins.refs.remove(&ColorToken::SurfaceShadow);
-    pins.colors.insert(ColorToken::SurfaceShadow, Rgba([0, 0, 0, 0]));
 }
+
+/// Whizzle's paper look (its `.gc-paper-theme`): white menus, dialogs and panes with dark ink, in light and
+/// dark mode alike, as the host's ribbon over the pages is.
+fn pin_paper(pins: &mut Pins) {
+    const PAPER: Rgba = Rgba([0xff, 0xff, 0xff, 0xff]);
+    const INK: Rgba = Rgba([0x22, 0x22, 0x22, 0xff]);
+    const MUTED: Rgba = Rgba([0x66, 0x66, 0x66, 0xff]);
+    // Ink over paper at the strength Whizzle mixes it: 12% for lines and edges, 7% for a hovered row.
+    let ink = |alpha: u8| Rgba([0x22, 0x22, 0x22, alpha]);
+    let colors = [
+        (ColorToken::SurfacePanel, PAPER),
+        (ColorToken::SurfaceRaised, PAPER),
+        (ColorToken::SurfaceControl, PAPER),
+        (ColorToken::SurfaceSunken, ink(0x0d)),
+        (ColorToken::TextNormal, INK),
+        (ColorToken::TextMuted, MUTED),
+        (ColorToken::TextFaint, MUTED),
+        (ColorToken::LineDivider, ink(0x1f)),
+        (ColorToken::LineBorder, Rgba([0xd6, 0xd6, 0xd6, 0xff])),
+        (ColorToken::LineControlEdge, ink(0x24)),
+        (ColorToken::LineFrame, ink(0x1f)),
+        (ColorToken::StateHover, ink(0x12)),
+        (ColorToken::StatePressed, ink(0x17)),
+        (ColorToken::StateSelected, ink(0x17)),
+        // Menus, pop-ups and dialogs cast Whizzle's soft shadow; the paper lies flat (canvas.rs draws it borderless).
+        (ColorToken::SurfaceShadow, Rgba([0, 0, 0, 0x2e])),
+    ];
+    for (token, color) in colors {
+        pins.refs.remove(&token);
+        pins.colors.insert(token, color);
+    }
+}
+
+/// Whizzle's corners: 10 for controls, 8 for menu rows' small parts, 12 for menus, 18 for dialogs.
+const WHIZZLE_RADII: RadiusSet = RadiusSet { sm: 5.0, control: 10.0, surface: 12.0, window: 18.0, panel: 12.0, button: 10.0, pill: 999.0 };
 
 fn theme_for(canvas: Option<&str>, accent: Option<&str>) -> Option<ThemeDef> {
     let (canvas, accent) = (hex(canvas), hex(accent));
@@ -76,6 +108,24 @@ fn theme_for(canvas: Option<&str>, accent: Option<&str>) -> Option<ThemeDef> {
     };
     theme.id = ThemeId::parse("whizzle.embed").ok()?;
     theme.name = "Whizzle".into();
+    // Whizzle's shape and white paper chrome everywhere WordCraft draws its own UI over the pages.
+    let shape = theme.shape.map(|shape| ShapeSeed { radius: Some(WHIZZLE_RADII), radius_offset: None, button_radius: None, ..shape });
+    theme.shape = Some(shape.unwrap_or(ShapeSeed {
+        radius: Some(WHIZZLE_RADII),
+        radius_offset: None,
+        button_radius: None,
+        edge: None,
+        knob: None,
+        wells: None,
+        grip: None,
+        locator: None,
+    }));
+    pin_paper(&mut theme.pins.light);
+    pin_paper(&mut theme.pins.dark);
+    for app in theme.apps.values_mut() {
+        pin_paper(&mut app.pins.light);
+        pin_paper(&mut app.pins.dark);
+    }
     if let Some(color) = canvas {
         pin_canvas(&mut theme.pins.light, color);
         pin_canvas(&mut theme.pins.dark, color);

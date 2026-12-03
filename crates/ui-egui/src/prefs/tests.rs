@@ -47,8 +47,8 @@ fn a_legacy_ui_json_is_imported_with_its_junk_reset_to_defaults() {
         map.insert(format!("unknownKey{i}"), json!(i));
     }
     map.insert("miniToolbar".into(), json!(false));
-    let (ui, errors) = legacy_ui_json(&serde_json::to_vec(&serde_json::Value::Object(map)).unwrap()).unwrap();
-    assert!(!ui.mini_toolbar && errors.is_empty());
+    let (_, errors) = legacy_ui_json(&serde_json::to_vec(&serde_json::Value::Object(map)).unwrap()).unwrap();
+    assert!(errors.is_empty());
 
     // The unit saved before #838 under `editing.units` carries over unless it is inches.
     let unit = |text: &str| legacy_ui_json(format!(r#"{{"editing": {text}}}"#).as_bytes()).unwrap().0.editing.units;

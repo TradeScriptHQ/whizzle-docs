@@ -605,6 +605,17 @@ impl WordApp {
                 self.pick_picture();
                 json!({"pending": self.change_picture_target.is_some()})
             }
+            // Where a text selection's top line is on the canvas, for a host that draws its own bar over it: CSS
+            // pixels are these points times `scale` over the page's device pixel ratio. None while a drag is still
+            // selecting, a dialog or the context menu is open, or there is no text selection on screen.
+            "ui.selectionBox" => {
+                let shown = !self.canvas.drag_selecting() && !self.modal_open() && !self.canvas.context_menu_open && !self.session.view.read_mode;
+                let scale = self.ctx.as_ref().map_or(1.0, egui::Context::pixels_per_point);
+                match self.canvas.selection_box.filter(|_| shown) {
+                    Some(r) => json!({"x": r.min.x, "y": r.min.y, "width": r.width(), "height": r.height(), "scale": scale}),
+                    None => serde_json::Value::Null,
+                }
+            }
             // The page's context menu at the caret, as Shift+F10 or the Menu key opens it (#821).
             "ui.contextMenu" => {
                 // PLAN(canvas-w16): `ContextAsk` lands in `canvas/context_menu.rs` (cv.A6, S-L131).

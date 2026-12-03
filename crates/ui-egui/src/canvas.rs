@@ -189,15 +189,13 @@ pub struct CanvasState {
     pub(crate) ime_preedit_range: Option<std::ops::Range<usize>>,
     pub context_issue: Option<serde_json::Value>,
     pub context_synonyms: Option<serde_json::Value>,
-    /// The right-click context menu is open (the mini toolbar stands down while it is).
+    /// The right-click context menu is open.
     pub context_menu_open: bool,
+    /// The top visible line of a text selection, in screen points, for a host that draws its own bar over the
+    /// selection (`ui.selectionBox`); `None` for a caret, cells, or a selection scrolled out of view.
+    pub(crate) selection_box: Option<Rect>,
     /// Where the open context menu is anchored: the framework keeps an anchor only for a context opening, and this menu opens by the app's one ask.
     pub(crate) context_menu_at: Option<Pos2>,
-    /// Screen rect of the selection's first line, for the floating mini toolbar.
-    pub mini_anchor: Option<Rect>,
-    /// The selection the mini toolbar was put away for by a click outside the document (the
-    /// ribbon, a pane, the status bar); it comes back when the selection changes.
-    pub mini_dismissed: Option<wordcraft_engine::Selection>,
     /// Crop mode (Picture Format › Crop) is on for the picture here (`crop`).
     pub(crate) crop: Option<wordcraft_doc::Pos>,
     /// An ink stroke being drawn with a pen (Draw tab).
@@ -245,10 +243,6 @@ pub struct CanvasState {
     pub(crate) command_preview: Option<(String, serde_json::Value)>,
     /// The command preview the page last drew, so the bar repaints only when its hover changes.
     pub(crate) command_previewed: Option<(String, serde_json::Value)>,
-    /// The preview a bar list (font, size, highlight, font colour) started: the framework reports a
-    /// list's preview once, when it starts (`Preview::Shows`) and once when it ends, so the bar keeps
-    /// it here and re-asserts it each frame until the list's `Preview::Ended`.
-    pub(crate) list_preview: Option<(String, serde_json::Value)>,
     /// The scroll offset held while a command preview is shown, so the page does not move as
     /// the previewed text reflows.
     pub(crate) preview_scroll: Option<(f64, f64)>,
@@ -430,8 +424,7 @@ impl Default for CanvasState {
             context_synonyms: None,
             context_menu_open: false,
             context_menu_at: None,
-            mini_anchor: None,
-            mini_dismissed: None,
+            selection_box: None,
             crop: None,
             ink: None,
             erasing: None,
@@ -451,7 +444,6 @@ impl Default for CanvasState {
             table_preview: None,
             command_preview: None,
             command_previewed: None,
-            list_preview: None,
             preview_scroll: None,
             table_preview_layout: None,
         }
@@ -553,41 +545,6 @@ fn selection_page_rects(app: &mut WordApp, layout: &DocLayout) -> Vec<(usize, wo
     } else {
         Vec::new()
     }
-}
-
-/// The live selection's rects on screen, from the document's own layout rather than a command
-/// preview's, which can move the lines (Align Right) from under the mini toolbar's pointer.
-fn live_selection_screen_rects(app: &mut WordApp, pages: &[PlacedPage]) -> Vec<Rect> {
-    let layout = app.session.layout();
-    let selected: Vec<_> = if crate::objects::selected(app).is_some() {
-        Vec::new()
-    } else if let Some(range) = app.session.cell_range() {
-        wordcraft_engine::cmd::table_mouse::cell_rects(&layout, &app.session.doc, range)
-    } else if !app.session.sel.is_collapsed() {
-        match app.session.column_segments() {
-            Some(segs) => segs.iter().flat_map(|(a, b)| layout.selection_rects(&app.session.doc, a, b, app.session.page_hint)).collect(),
-            None => {
-                let (a, b) = app.session.sel.ordered();
-                wordcraft_engine::cmd::table_mouse::selection_rects(&layout, &app.session.doc, &a, &b, app.session.page_hint)
-            }
-        }
-    } else {
-        Vec::new()
-    };
-    screen_rects(&selected, pages)
-}
-
-/// Page-point rects on the pages that are on screen, as screen rects.
-fn screen_rects(rects: &[(usize, wordcraft_geom::Rect)], pages: &[PlacedPage]) -> Vec<Rect> {
-    rects
-        .iter()
-        .filter_map(|(page, r)| {
-            let placed = pages.iter().find(|p| p.page == *page)?;
-            let a = placed.to_screen(Point::new(f64::from(r.x), f64::from(r.y)));
-            let b = placed.to_screen(Point::new(f64::from(r.x + r.w), f64::from(r.y + r.h)));
-            Some(Rect::from_two_pos(a, b))
-        })
-        .collect()
 }
 
 /// A page-point rect as a mark area.
@@ -763,6 +720,32 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) {
     }
 }
 
+/// Page-point rects on the pages that are on screen, as screen rects.
+fn screen_rects(rects: &[(usize, wordcraft_geom::Rect)], pages: &[PlacedPage]) -> Vec<Rect> {
+    rects
+        .iter()
+        .filter_map(|(page, r)| {
+            let placed = pages.iter().find(|p| p.page == *page)?;
+            let a = placed.to_screen(Point::new(f64::from(r.x), f64::from(r.y)));
+            let b = placed.to_screen(Point::new(f64::from(r.x + r.w), f64::from(r.y + r.h)));
+            Some(Rect::from_two_pos(a, b))
+        })
+        .collect()
+}
+
+/// The topmost line of `rects` inside `clip`, cut to its visible part: where a bar over the selection sits.
+fn top_visible_line(rects: Vec<Rect>, clip: Rect) -> Option<Rect> {
+    let visible: Vec<Rect> = rects
+        .into_iter()
+        .filter(|r| r.is_finite() && r.intersects(clip))
+        .map(|r| r.intersect(clip))
+        .filter(|r| r.width() > 0.0 && r.height() >= 1.0)
+        .collect();
+    let top = visible.iter().copied().min_by(|a, b| a.min.y.total_cmp(&b.min.y))?;
+    // Every run on that line, so a line split into several runs is spanned whole.
+    Some(visible.into_iter().filter(|r| (top.min.y..=top.max.y).contains(&r.center().y)).fold(top, |u, r| u.union(r)))
+}
+
 /// The page view and everything shown over it.
 fn show_pages(app: &mut WordApp, ui: &mut Ui, layout: &Arc<DocLayout>, full: Rect) {
     // The document's layout the pages are drawn from: the pass's keys and press run inside the page view, after the
@@ -829,7 +812,7 @@ fn show_pages(app: &mut WordApp, ui: &mut Ui, layout: &Arc<DocLayout>, full: Rec
     let mut view = PageView::new(tl!("Document"), &source, &mut state, paper);
     // A host that draws its own chrome gets the floating bar over a clear track.
     if crate::embed::chromeless() {
-        view = view.floating_scrollbars();
+        view = view.floating_scrollbars().border(craft::ui::canvas::PageBorder::None);
     }
     let out = view
         .options(options)
@@ -892,17 +875,12 @@ fn show_pages(app: &mut WordApp, ui: &mut Ui, layout: &Arc<DocLayout>, full: Rec
                         }
                     }
                 }
-                // The mini toolbar's anchor is settled in the pass that shows it. Anchor only to visible
-                // selection geometry, and to the live selection while a preview moves the text.
-                let anchor_rects = if app.canvas.command_previewed.is_some() {
-                    live_selection_screen_rects(app, body.pages)
-                } else {
-                    screen_rects(&selected, body.pages)
-                };
-                app.canvas.mini_anchor = crate::mini_toolbar::visible_anchor(anchor_rects, body.view.rect, crate::mini_toolbar::starts_rtl(app));
-                // The bar is its own floating layer: shown after the host, it keeps its buttons' presses (S-L410).
-                crate::mini_toolbar::show(app, ui, body);
             }
+            app.canvas.selection_box = if app.session.sel.is_collapsed() || app.session.cell_range().is_some() {
+                None
+            } else {
+                top_visible_line(screen_rects(&selected, body.pages), body.view.rect)
+            };
         });
     let caret = caret_after.or(caret);
     app.canvas.page_keys = source.into_keys();
@@ -1016,12 +994,6 @@ fn show_pages(app: &mut WordApp, ui: &mut Ui, layout: &Arc<DocLayout>, full: Rec
     }
 
     dismiss_balloon_on_canvas_click(app, &out);
-    // A press in the document brings back a mini toolbar a click outside it put away (S-L414).
-    if let craft::behavior::PressPhase::Down { start, .. } = &out.canvas.press.phase
-        && start.button == craft::behavior::PointerButton::Primary
-    {
-        app.canvas.mini_dismissed = None;
-    }
     balloons::balloons(app, ui, &out, layout);
     rulers::page_rulers(app, ui, &out, layout);
     // The one context-menu ask of the pass: Shift+F10 or `ui.contextMenu` (below the caret), a click on the equation
