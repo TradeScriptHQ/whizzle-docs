@@ -116,7 +116,8 @@ impl WordApp {
 /// dialog or the File tab to close rather than replace them.
 pub(crate) fn tick(app: &mut WordApp) {
     let id = app.session.document_id();
-    if !app.font_notices || app.font_notice_seen.contains(&id) || !app.dialog_host.is_empty() || app.ui.backstage {
+    // A host that draws its own chrome offers fonts itself (crate::embed).
+    if crate::embed::chromeless() || !app.font_notices || app.font_notice_seen.contains(&id) || !app.dialog_host.is_empty() || app.ui.backstage {
         return;
     }
     remember(app, id);

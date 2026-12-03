@@ -95,6 +95,21 @@ impl RulerFace {
         }
     }
 
+    /// Spike (Whizzle Docs): the box an edge-face number of `size` takes for the mark at `at`, as in Google Docs:
+    /// centred on its whole-unit mark, standing just clear of that (short) mark's end. A caption's line box carries a
+    /// little room under the digits, so the box overlaps the gap by `NUMBER_SINK`.
+    pub fn edge_number(strip: Rect, edge: TickEdge, at: f32, size: Vec2) -> Rect {
+        let reach = TICK_MINOR + NUMBER_GAP;
+        let (half_x, half_y) = (size.x / 2.0, size.y / 2.0);
+        let centre = match edge {
+            TickEdge::Bottom => pos2(at, strip.bottom() - reach - half_y + NUMBER_SINK),
+            TickEdge::Top => pos2(at, strip.top() + reach + half_y - NUMBER_SINK),
+            TickEdge::Right => pos2(strip.right() - reach - half_x, at),
+            TickEdge::Left => pos2(strip.left() + reach + half_x, at),
+        };
+        Rect::from_center_size(centre, size)
+    }
+
     /// The box a centred number of `size` takes for the mark at `at` (a screen position along `edge`'s axis): centred
     /// on the mark and on the bar.
     pub fn centred_number(bar: Rect, edge: TickEdge, at: f32, size: Vec2) -> Rect {
@@ -124,6 +139,12 @@ const TICK_MID: f32 = 6.0;
 /// How far the centred face's bar sits inside the ruler strip on each side across its depth.
 const BAR_INSET: f32 = 2.0;
 
+/// Spike (Whizzle Docs): the gap between a whole-unit mark's end and its number.
+const NUMBER_GAP: f32 = 2.0;
+
+/// Spike (Whizzle Docs): the room a caption's line box leaves under its digits.
+const NUMBER_SINK: f32 = 3.0;
+
 /// One tick: where it sits along its edge and how long it is.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
@@ -132,12 +153,20 @@ pub struct Tick {
     pub at: f32,
     /// The tick's length class.
     pub rank: TickRank,
+    /// Spike (Whizzle Docs): drawn in the stronger tick colour, as Google Docs draws the ticks over the margins.
+    pub strong: bool,
 }
 
 impl Tick {
     /// A tick at `at` of the length class `rank`.
     pub const fn new(at: f32, rank: TickRank) -> Self {
-        Tick { at, rank }
+        Tick { at, rank, strong: false }
+    }
+
+    /// This tick in the stronger colour when `strong`.
+    pub const fn strong(mut self, strong: bool) -> Self {
+        self.strong = strong;
+        self
     }
 
     /// The ends of this tick's line along `edge` of `rect` in `face`, where [`ticks`] paints it: a minor tick
@@ -151,7 +180,8 @@ impl Tick {
         let length = match self.rank {
             TickRank::Minor => TICK_MINOR,
             TickRank::Mid => TICK_MID,
-            TickRank::Major => depth,
+            // Spike (Whizzle Docs): as Google Docs, a whole-unit mark is short and its number stands over it.
+            TickRank::Major => TICK_MINOR.min(depth),
         };
         match (face, edge) {
             (RulerFace::Edge, TickEdge::Bottom) => (pos2(rect.left() + self.at, rect.bottom()), pos2(rect.left() + self.at, rect.bottom() - length)),
@@ -746,15 +776,35 @@ pub fn grid_lines_with(look: &GridLook, grid: &GridLines, ink: &GridInk, pixels_
 /// The tick marks of `ticks` along `edge` of `rect` that `clip` shows, `stroke.thin` lines of `text.faint`, each where
 /// [`Tick::span`] puts it (`rect` is the centred face's bar).
 pub fn ticks(tokens: &UiTokens, rect: Rect, edge: TickEdge, face: RulerFace, ticks: &[Tick], clip: Rect, pixels_per_point: f32) -> Vec<Shape> {
-    let look = RuleLook { color: rgba_color(tokens.color.text.faint), width: RuleWidth::Points(tokens.stroke.thin) };
-    ticks
-        .iter()
-        .filter_map(|tick| {
-            let (from, to) = tick.span(rect, edge, face);
-            clip.intersects(Rect::from_two_pos(from, to)).then(|| Rule::shapes(&look, from, to, pixels_per_point))
-        })
-        .flatten()
-        .collect()
+    // Spike (Whizzle Docs): as Google Docs, light ticks over the text, darker ones over the margins, all rising from a
+    // light baseline along the strip's inner edge.
+    let width = RuleWidth::Points(tokens.stroke.thin);
+    let look = RuleLook { color: rgba_color(tokens.color.text.faint).gamma_multiply(0.7), width };
+    let strong = RuleLook { color: rgba_color(tokens.color.text.muted), width };
+    let mut shapes = Vec::new();
+    if face == RulerFace::Edge {
+        let along = ticks.iter().map(|tick| tick.at).fold(None, |span: Option<(f32, f32)>, at| Some(span.map_or((at, at), |(lo, hi)| (lo.min(at), hi.max(at)))));
+        if let Some((lo, hi)) = along {
+            let (from, to) = match edge {
+                TickEdge::Bottom => (pos2(rect.left() + lo, rect.bottom()), pos2(rect.left() + hi, rect.bottom())),
+                TickEdge::Top => (pos2(rect.left() + lo, rect.top()), pos2(rect.left() + hi, rect.top())),
+                TickEdge::Right => (pos2(rect.right(), rect.top() + lo), pos2(rect.right(), rect.top() + hi)),
+                TickEdge::Left => (pos2(rect.left(), rect.top() + lo), pos2(rect.left(), rect.top() + hi)),
+            };
+            shapes.extend(Rule::shapes(&look, from, to, pixels_per_point));
+        }
+    }
+    shapes.extend(
+        ticks
+            .iter()
+            .filter_map(|tick| {
+                let (from, to) = tick.span(rect, edge, face);
+                let look = if tick.strong { &strong } else { &look };
+                clip.intersects(Rect::from_two_pos(from, to)).then(|| Rule::shapes(look, from, to, pixels_per_point))
+            })
+            .flatten(),
+    );
+    shapes
 }
 
 /// The line that marks a shape on any image: a `thick` halo under a `medium` line, in the overlay colours.

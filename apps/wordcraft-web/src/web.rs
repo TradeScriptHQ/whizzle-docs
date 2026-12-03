@@ -26,6 +26,11 @@ const CANVAS_ID: &str = "wordcraft_canvas";
 const LOADING_ID: &str = "wordcraft_loading";
 
 pub fn start() {
+    wordcraft_ui_egui::embed::configure(
+        query_param("chrome").as_deref() == Some("none"),
+        query_param("canvas").as_deref(),
+        query_param("accent").as_deref(),
+    );
     eframe::WebLogger::init(log::LevelFilter::Info).ok();
     wasm_bindgen_futures::spawn_local(async {
         let Some(document) = web_sys::window().and_then(|w| w.document()) else {
@@ -201,6 +206,15 @@ struct WebShell {
 }
 
 impl eframe::App for WebShell {
+    /// Clear where nothing is drawn when the host page asked for a transparent canvas.
+    fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
+        if wordcraft_ui_egui::embed::transparent() {
+            [0.0; 4]
+        } else {
+            visuals.panel_fill.to_normalized_gamma_f32()
+        }
+    }
+
     /// Runs one browser frame: forwards queued host messages to the status bar, advances the app,
     /// then ticks the settings store, which writes changed preferences to browser storage at once
     /// (a reload or closed tab never runs an exit path). The browser has no window-close path.

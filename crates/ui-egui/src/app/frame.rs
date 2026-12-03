@@ -81,6 +81,7 @@ impl WordApp {
         let mode = self.screen_mode();
         let dropped = self.ribbon_dropped;
         let key = self.windows.window_key();
+        let show_chrome = !crate::embed::chromeless();
         let ribbon_out = std::cell::RefCell::new(None);
         let shell = AppShell::new(key)
             .mode_set(ScreenModeSet::Document)
@@ -88,13 +89,13 @@ impl WordApp {
             .dropped(Bind::given(dropped))
             .window_title(self.window_title())
             .page(self.ui.backstage, crate::backstage::scope(), |_| None, crate::backstage::show)
-            .title_bar(|_| None, chrome::title_bar::show)
-            .top(Slot::new("screenBar").screen_bar(), |_| None, chrome::screen_bar::show)
+            .title_bar_if(show_chrome, |_| None, chrome::title_bar::show)
+            .top(Slot::new("screenBar").screen_bar().visible(show_chrome), |_| None, chrome::screen_bar::show)
             // The ribbon is a tab strip over a group row: its slots are as tall as it is and stack it. A slot of the
             // default size is one options bar high and lays its content in one line, which put the groups beside the
             // tabs and collapsed every one of them.
             .top(
-                Slot::new("ribbonDrop").drops().size(SlotSize::Content),
+                Slot::new("ribbonDrop").drops().size(SlotSize::Content).visible(show_chrome),
                 |_| None,
                 |ui, _cx, app: &mut WordApp| {
                     if !stale(app) {
@@ -103,7 +104,7 @@ impl WordApp {
                 },
             )
             .top(
-                Slot::new("ribbon").size(SlotSize::Content),
+                Slot::new("ribbon").size(SlotSize::Content).visible(show_chrome),
                 |_| None,
                 |ui, _cx, app: &mut WordApp| {
                     if !stale(app) {
@@ -113,8 +114,8 @@ impl WordApp {
             )
             // As tall as the bar: a failure's line under the message puts Install below the first line, and a slot of
             // the default size (one options bar high) clips it, so a press on it reached nothing.
-            .top(Slot::new("languagePack").size(SlotSize::Content).visible(language_packs::bar_offer(self)), |_| None, language_packs::pack_bar)
-            .status(true, |_| None, chrome::status_bar::show)
+            .top(Slot::new("languagePack").size(SlotSize::Content).visible(show_chrome && language_packs::bar_offer(self)), |_| None, language_packs::pack_bar)
+            .status(show_chrome, |_| None, chrome::status_bar::show)
             .body(|ui, _cx, app: &mut WordApp| {
                 if stale(app) {
                     return;

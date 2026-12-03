@@ -113,10 +113,19 @@ impl WebPainterWgpu {
             .get_default_config(&render_state.adapter, 0, 0) // Width/height is set later.
             .ok_or("The surface isn't supported by this adapter")?;
 
+        // Blend with the page under the canvas where the app clears to transparent (WordCraft in Whizzle Docs).
+        // wgpu's WebGPU backend reports only Opaque, yet maps PreMultiplied to the canvas's `premultiplied`, which every
+        // WebGPU browser supports. WebGL2 can't blend (wgpu-hal: Opaque only), so it keeps the default there.
+        let alpha_mode = if matches!(render_state.adapter.get_info().backend, wgpu::Backend::BrowserWebGpu) {
+            wgpu::CompositeAlphaMode::PreMultiplied
+        } else {
+            default_configuration.alpha_mode
+        };
         let surface_configuration = wgpu::SurfaceConfiguration {
             format: render_state.target_format,
             present_mode: wgpu_options.surface.present_mode,
             view_formats: vec![render_state.target_format],
+            alpha_mode,
             ..default_configuration
         };
 

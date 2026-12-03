@@ -188,14 +188,14 @@ impl Component for VerticalRuler<'_> {
             metrics: Metrics::new(),
             focus: cx.focus_look(),
             face: key.face.unwrap_or(RulerFace::of(cx.set())),
-            strip: cx.color(colors.surface.chrome),
-            // As `TextRuler`'s: the text range is the light well, the margins are shaded as the desk round the page.
-            fill: cx.color(colors.surface.sunken),
+            // Spike (Whizzle Docs): one even strip, as the horizontal ruler.
+            strip: cx.color(colors.surface.canvas),
+            fill: cx.color(colors.surface.canvas),
             margin: cx.color(colors.surface.canvas),
-            tick: cx.color(colors.text.muted),
+            tick: cx.color(colors.text.faint),
             marker: cx.color(colors.text.normal),
             label: TextLook::new(TypeRole::Caption, craft_ui::style::Stateful::new(cx.color(colors.text.muted))),
-            thickness: tokens.typography.get(TypeRole::Caption).line_height,
+            thickness: (tokens.typography.get(TypeRole::Caption).line_height * 1.5).round(),
             pad: tokens.space.gap.tight,
             grip: tokens.size.handle.md,
             grip_gap: tokens.space.gap.tight,
@@ -339,8 +339,19 @@ impl Component for VerticalRuler<'_> {
         }
         let grips: Vec<Rect> = self.rows.iter().map(|row| self.grip_rect(rect, style, *row)).collect();
         let (lo, hi) = (((page.min.y - self.y(0.0)) / scale).max(0.0), ((page.max.y - self.y(0.0)) / scale).max(0.0));
-        let ticks: Vec<RulerTick> =
-            Rulers::ticks(&text.units, TickRule::of_unit(self.unit.kind), f64::from(scale), (f64::from(lo) * per_doc)..=(f64::from(hi) * per_doc));
+        // Spike (Whizzle Docs): as Google Docs, the numbers count from the text's top edge, up into the top margin and
+        // down through the text; the ticks over the margins are darker.
+        let (zero, text_end) = match (face, self.text) {
+            (RulerFace::Edge, Some(range)) => (range.min, range.max),
+            _ => (0.0, f32::INFINITY),
+        };
+        let ticks: Vec<RulerTick> = Rulers::ticks(
+            &text.units,
+            TickRule::of_unit(self.unit.kind),
+            f64::from(scale),
+            (f64::from(lo - zero) * per_doc)..=(f64::from(hi - zero) * per_doc),
+        );
+        let doc_at = |tick: &RulerTick| zero + (tick.value / per_doc) as f32;
         let draw = ui.draw();
         let color: StyleColor = cx.resolve(&style.label.color);
         // The centred face numbers the text range only, as a word processor's vertical ruler does.
@@ -350,23 +361,28 @@ impl Component for VerticalRuler<'_> {
         };
         let mut runs = Vec::new();
         for tick in ticks.iter().filter(|tick| matches!(tick.rank, TickRank::Major)) {
-            let y = self.y((tick.value / per_doc) as f32);
-            let run = TextRun::new(text.tick_label(&numbers, tick.value, tick.step)).role(style.label.role).color(color);
+            let y = self.y(doc_at(tick));
+            let counted = tick.value.abs();
+            if counted.abs() < f64::EPSILON {
+                continue;
+            }
+            let run = TextRun::new(text.tick_label(&numbers, counted, tick.step)).role(style.label.role).color(color);
             let size = draw.layout(&run, f32::INFINITY).size();
             let boxed = match face {
-                RulerFace::Edge => Rect::from_min_size(pos2(rect.min.x, y + style.pad), vec2(rect.width(), size.y)),
+                RulerFace::Edge => RulerFace::edge_number(rect, TickEdge::Right, y, size),
                 RulerFace::Centred => RulerFace::centred_number(bar, TickEdge::Right, y, size),
             };
             let span = Rect::from_x_y_ranges(rect.x_range(), numbered_span.y_range());
-            if span.contains_rect(boxed) && size.x <= bar.width() && !grips.iter().any(|grip| grip.intersects(boxed)) {
+            // Spike (Whizzle Docs): a number on the page's edge shows, half over the desk, as Google Docs'.
+            if span.expand(0.5).y_range().contains(boxed.center().y) && size.x <= bar.width() && !grips.iter().any(|grip| grip.intersects(boxed)) {
                 runs.push((boxed, run));
             }
         }
         let marks: Vec<Tick> = ticks
             .iter()
-            .map(|tick| (self.y((tick.value / per_doc) as f32), tick))
+            .map(|tick| (self.y(doc_at(tick)), tick))
             .filter(|(y, _)| (page.min.y..=page.max.y).contains(y))
-            .map(|(y, tick)| Tick::new(y - bar.min.y, tick.rank))
+            .map(|(y, tick)| Tick::new(y - bar.min.y, tick.rank).strong(face == RulerFace::Edge && !(zero..=text_end).contains(&doc_at(tick))))
             .collect();
         let boxes: Vec<Rect> = runs.iter().map(|(boxed, _)| *boxed).collect();
         let marks = face.beside_numbers(TickEdge::Right, bar.min.y, marks, &boxes, style.pad);

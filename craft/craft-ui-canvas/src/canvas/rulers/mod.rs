@@ -160,7 +160,8 @@ const LABEL_ROLE: TypeRole = TypeRole::Caption;
 
 /// A strip is as thick as its tick labels and the gap above them need, and no thinner than a small icon.
 fn thickness(tokens: &UiTokens) -> f32 {
-    tokens.size.icon.sm.max(tokens.typography.get(LABEL_ROLE).line_height + tokens.space.gap.tight)
+    // Spike (Whizzle Docs): room for a number above the ticks, as Google Docs' ruler.
+    tokens.size.icon.sm.max((tokens.typography.get(LABEL_ROLE).line_height * 1.5).round())
 }
 
 /// The top strip, the left strip and the corner inside `rect`.

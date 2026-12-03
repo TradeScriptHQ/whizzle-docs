@@ -138,22 +138,23 @@ impl TextRuler<'_> {
         let color: StyleColor = cx.resolve(&style.label.color);
         let in_column = |at: f32| (0.0..=g.width).contains(&at);
         let mut runs = Vec::new();
+        // Spike (Whizzle Docs): as Google Docs, the margins are numbered too, counting out from the column's edge.
+        let _ = in_column_only;
         for tick in ticks.iter().filter(|tick| matches!(tick.rank, TickRank::Major)) {
-            if in_column_only && !in_column(at(tick)) {
+            let x = g.x(at(tick));
+            let from_column = tick.value.abs();
+            if from_column.abs() < f64::EPSILON {
                 continue;
             }
-            let x = g.x(at(tick));
-            let label = text.tick_label(&numbers, tick.value, tick.step);
+            let label = text.tick_label(&numbers, from_column, tick.step);
             let run = TextRun::new(label).role(style.label.role).color(color);
             let size = draw.layout(&run, f32::INFINITY).size();
             let boxed = match style.face {
-                RulerFace::Edge => {
-                    let start = if g.right_to_left { x - style.pad - size.x } else { x + style.pad };
-                    Rect::from_min_size(pos2(start, g.strip.top()), vec2(size.x, g.strip.height()))
-                }
+                RulerFace::Edge => RulerFace::edge_number(g.strip, TickEdge::Bottom, x, size),
                 RulerFace::Centred => RulerFace::centred_number(bar, TickEdge::Bottom, x, size),
             };
-            if g.visible().contains_rect(boxed) && !keep_clear.iter().any(|clear| clear.intersects(boxed)) {
+            // Spike (Whizzle Docs): a number on the page's edge shows, half over the desk, as Google Docs'.
+            if g.visible().expand(0.5).x_range().contains(boxed.center().x) && !keep_clear.iter().any(|clear| clear.intersects(boxed)) {
                 runs.push((boxed, run));
             }
         }
@@ -163,7 +164,7 @@ impl TextRuler<'_> {
             .iter()
             .map(|tick| (g.x(at(tick)), tick))
             .filter(|(x, _)| covered.contains(*x))
-            .map(|(x, tick)| Tick::new(x - bar.min.x, tick.rank))
+            .map(|(x, tick)| Tick::new(x - bar.min.x, tick.rank).strong(!in_column(at(tick))))
             .collect();
         let boxes: Vec<Rect> = runs.iter().map(|(boxed, _)| *boxed).collect();
         let marks = style.face.beside_numbers(TickEdge::Bottom, bar.min.x, marks, &boxes, style.pad);

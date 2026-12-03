@@ -586,15 +586,17 @@ impl Component for TextRuler<'_> {
             metrics: Metrics::new(),
             focus: cx.focus_look(),
             face: key.face.unwrap_or(RulerFace::of(cx.set())),
-            strip: cx.color(colors.surface.chrome),
+            // Spike (Whizzle Docs): one even strip, as word processors draw it.
+            strip: cx.color(colors.surface.canvas),
             // The column is the light well the text goes in; the margins are shaded as the desk round the page, so the
             // column reads lighter than the margins in both modes.
-            fill: cx.color(colors.surface.sunken),
+            // Spike (Whizzle Docs): as Google Docs, one even strip and markers filled with the accent.
+            fill: cx.color(colors.surface.canvas),
             margin: cx.color(colors.surface.canvas),
-            tick: cx.color(colors.text.muted),
-            marker_fill: cx.color(colors.surface.raised),
+            tick: cx.color(colors.text.faint),
+            marker_fill: cx.color(colors.accent.solid),
             marker_off: cx.color(colors.text.faint),
-            marker: Stateful::new(cx.color(colors.text.normal)).when(Flags::SELECTED, cx.color(colors.accent.strong)),
+            marker: Stateful::new(cx.color(colors.accent.solid)).when(Flags::SELECTED, cx.color(colors.accent.strong)),
             label: TextLook::new(TypeRole::Caption, Stateful::new(cx.color(colors.text.muted))),
             selector: {
                 let (rest, column) = (cx.color(colors.surface.sunken), colors.surface.sunken);
@@ -603,7 +605,8 @@ impl Component for TextRuler<'_> {
             },
             selector_side: tokens.size.icon.sm,
             selector_radius: UiTokens::corner(tokens.shape.radius.sm),
-            thickness: tokens.typography.get(TypeRole::Caption).line_height,
+            // Spike (Whizzle Docs): room for a number above the ticks.
+            thickness: (tokens.typography.get(TypeRole::Caption).line_height * 1.5).round(),
             pad: tokens.space.gap.tight,
             marker_width: tokens.size.handle.md,
             column_width: tokens.size.handle.md,

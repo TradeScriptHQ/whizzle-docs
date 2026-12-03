@@ -171,3 +171,11 @@ egui_glow = { path = "egui/egui_glow" }
 egui_extras = { path = "egui/egui_extras" }
 eframe = { path = "egui/eframe" }
 winit = { path = "vendor/winit" }
+
+# The web editor Whizzle embeds: built for download size (scripts/build-web.sh).
+[profile.web]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = true

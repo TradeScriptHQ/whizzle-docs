@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>WordCraft</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+    #wordcraft_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  </style>
+</head>
+<body>
+  <canvas id="wordcraft_canvas"></canvas>
+  <script type="module">
+    import init from "./wordcraft.js";
+    const background = new URLSearchParams(location.search).get("canvas");
+    if (background && background !== "transparent") document.body.style.background = `#${background.replace(/^#/, "")}`;
+    init({ module_or_path: new URL("./wordcraft_bg.wasm", import.meta.url) }).catch((error) => {
+      parent.postMessage({ type: "wordcraft:failed", error: String(error) }, location.origin);
+    });
+  </script>
+</body>
+</html>

@@ -84,22 +84,27 @@ pub(crate) fn page_rulers(app: &mut WordApp, ui: &mut Ui, out: &craft::pages::ui
     margins.right = f64::from(sect.margin_right);
     let edges = PageEdges::new(margins);
     let mirrored = app.session.doc.settings.mirror_margins && page.number.is_multiple_of(2);
-    let unit = DocUnit::new(unit_kind(app.session.units()), 96.0);
+    // A host that draws its own chrome (Whizzle's Docs) numbers the rulers in inches, as Google Docs does.
+    let kind = if crate::embed::chromeless() { UnitKind::Inches } else { unit_kind(app.session.units()) };
+    let unit = DocUnit::new(kind, 96.0);
     let kind = ruler_align(app.canvas.tab_kind).unwrap_or_default();
 
-    let output = PageRulers::new(tl!("Rulers"), placed, Bind::given(edges), Bind::given(values.clone()))
+    let rulers = PageRulers::new(tl!("Rulers"), placed, Bind::given(edges), Bind::given(values.clone()))
         .id_salt(("page_rulers", format!("{:?}{:?}", focus.story, focus.path)))
         .column((col_x, col_end))
         .unit(unit)
-        .kind(Some(kind))
+        // A host that draws its own chrome has no tab selector in the corner.
+        .kind((!crate::embed::chromeless()).then_some(kind))
         .right_to_left(Some(rtl))
         .columns(&borders)
         .gaps(&gaps)
         .gaps_draggable(gaps_draggable)
         .rows(&rows)
         .gutter(f64::from(sect.gutter))
-        .mirrored_even(mirrored)
-        .show_at(ui, canvas_rect);
+        .mirrored_even(mirrored);
+    // A host that draws its own chrome: ticks hang from the strip's edge, as word processors draw them.
+    let rulers = if crate::embed::chromeless() { rulers.face(craft::ui::primitives::RulerFace::Edge) } else { rulers };
+    let output = rulers.show_at(ui, canvas_rect);
 
     if let Some(k) = output.ruler.kind {
         app.canvas.tab_kind = doc_align(k);

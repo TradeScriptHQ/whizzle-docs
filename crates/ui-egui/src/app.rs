@@ -217,6 +217,9 @@ impl WordApp {
             .set(ComponentSet::Productivity);
         env.motion = self.ui.animations.motion_drawn(self.software_drawing);
         env.sizes = std::sync::Arc::clone(&APP_SIZES);
+        if let Some(theme) = crate::embed::theme() {
+            env = env.library_theme(theme);
+        }
         env
     }
 

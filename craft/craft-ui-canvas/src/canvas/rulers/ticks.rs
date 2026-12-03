@@ -94,7 +94,8 @@ impl TickRule<'static> {
     /// centimetres, `Metric` otherwise.
     pub fn of_unit(kind: UnitKind) -> TickRule<'static> {
         match kind {
-            UnitKind::Inches => TickRule::Inches(&INCH_SIXTEENTHS),
+            // Spike (Whizzle Docs): eighths, as Google Docs' ruler.
+            UnitKind::Inches => TickRule::Inches(&INCH_EIGHTHS),
             UnitKind::Centimetres => TickRule::Centimetres,
             _ => TickRule::Metric,
         }

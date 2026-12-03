@@ -237,7 +237,8 @@ pub(crate) fn scroll_bar_look_of(tokens: &UiTokens, kind: ScrollBarKind) -> Scro
         ScrollBarKind::Docked => (tokens.size.icon.md, tokens.size.icon.md),
     };
     let (track, rest) = match kind {
-        ScrollBarKind::Floating => (Stateful::new(clear).off(craft_theme::States::new(clear, hover, hover, clear)), thin),
+        // Spike (Whizzle Docs): the thumb keeps its hover width at rest, a readable bar over a clear track.
+        ScrollBarKind::Floating => (Stateful::new(clear).off(craft_theme::States::new(clear, clear, clear, clear)), { let _ = thin; thickness }),
         ScrollBarKind::Docked => {
             let chrome = style_color(c.surface.chrome);
             (Stateful::new(chrome).off(craft_theme::States::new(chrome, hover, hover, chrome)), thickness)

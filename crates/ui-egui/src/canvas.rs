@@ -826,7 +826,12 @@ fn show_pages(app: &mut WordApp, ui: &mut Ui, layout: &Arc<DocLayout>, full: Rec
         .into_iter()
         .filter(|(_, id)| !crate::app::command_board::command_enabled(app, id))
         .fold(EditSet::NONE, |set, (command, _)| set.with(command));
-    let out = PageView::new(tl!("Document"), &source, &mut state, paper)
+    let mut view = PageView::new(tl!("Document"), &source, &mut state, paper);
+    // A host that draws its own chrome gets the floating bar over a clear track.
+    if crate::embed::chromeless() {
+        view = view.floating_scrollbars();
+    }
+    let out = view
         .options(options)
         // Hide White Space cuts each page to its text area: without the bodies the pages show whole.
         .bodies(&bodies)
