@@ -42,6 +42,10 @@ ours.
 - Rulers in inches, with the ruler ticks and numbers drawn to match Whizzle's ribbon (`craft-pages`, `craft-text`,
   `craft-ui-canvas`, `craft-ui-contract`).
 - egui's web painter draws with premultiplied alpha, so the canvas composes cleanly over the page.
+- OpenDocument Text, LaTeX and spreadsheet recipient lists are behind the `odt`, `latex` and `sheet` features of
+  `wordcraft-formats`, off in the web editor, which refuses those files with an error.
+- The `web` build profile is tuned for size: one codegen unit, full LTO, `opt-level = "s"`, and no symbol or name
+  sections.
 
 ## Building the web editor
 

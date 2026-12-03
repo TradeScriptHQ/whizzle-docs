@@ -11,7 +11,12 @@ workspace = true
 [features]
 # `sheet::xls_fixture`, the binary workbook builder other crates' tests share; turned on only as a
 # dev-dependency, so never built into the app.
-test-support = ["craft-xls/test-support"]
+test-support = ["sheet", "craft-xls/test-support"]
+# OpenDocument Text, LaTeX and spreadsheet (mail-merge recipient) files. Off in Whizzle's web editor, which edits
+# Word documents only; on for WordCraft's own tests.
+odt = ["dep:craft-odf"]
+latex = ["dep:craft-latex"]
+sheet = ["dep:craft-sheet", "dep:craft-ods", "dep:craft-xls", "dep:craft-xlsx"]
 
 [dependencies]
 wordcraft-doc = { workspace = true }
@@ -19,16 +24,16 @@ wordcraft-docx = { workspace = true }
 craft-wordmodel = { workspace = true }
 craft-rtf = { workspace = true }
 craft-flow = { workspace = true }
-craft-odf = { workspace = true }
+craft-odf = { workspace = true, optional = true }
 craft-markdown = { workspace = true }
 craft-html = { workspace = true }
-craft-latex = { workspace = true }
+craft-latex = { workspace = true, optional = true }
 craft-math = { workspace = true }
 craft-mime = { workspace = true }
-craft-sheet = { workspace = true }
-craft-ods = { workspace = true }
-craft-xls = { workspace = true }
-craft-xlsx = { workspace = true }
+craft-sheet = { workspace = true, optional = true }
+craft-ods = { workspace = true, optional = true }
+craft-xls = { workspace = true, optional = true }
+craft-xlsx = { workspace = true, optional = true }
 craft-zip = { workspace = true }
 wordcraft-geom = { workspace = true, features = ["image"] }
 craft-metafile = { workspace = true }

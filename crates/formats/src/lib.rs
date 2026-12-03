@@ -3,6 +3,9 @@
 //! Text and LaTeX — and, read-only, spreadsheet cells for mail-merge recipient lists ([`sheet`]:
 //! .xlsx/.xlsm/.xls/.ods).
 //!
+//! OpenDocument Text, LaTeX and spreadsheets are behind the `odt`, `latex` and `sheet` features; without them
+//! (Whizzle's web editor) those files are refused with an error, and their Craft crates aren't built.
+//!
 //! Every format maps to a small flow model ([`model::Flow`]: paragraphs with a kind, list
 //! membership, alignment and formatted spans; tables of cells), which [`model::to_doc`] and
 //! [`model::from_doc`] convert to and from the full [`Document`]. All parsers are written from
@@ -12,11 +15,13 @@
 
 pub mod comments;
 pub mod html;
+#[cfg(feature = "latex")]
 pub mod latex;
 pub mod markdown;
 pub mod mathml;
 pub mod mht;
 pub mod model;
+#[cfg_attr(not(feature = "odt"), path = "odt_off.rs")]
 pub mod odt;
 pub mod rtf;
 pub mod sheet;
@@ -43,7 +48,7 @@ pub fn import(ext: &str, bytes: &[u8]) -> Option<Result<Document, String>> {
         "rtf" => rtf::import(bytes),
         "odt" | "ott" => odt::import(bytes),
         "fodt" => odt::import_flat(bytes),
-        "tex" | "latex" | "ltx" => Ok(latex::import(bytes)),
+        "tex" | "latex" | "ltx" => latex_import(bytes),
         _ => return None,
     };
     Some(r.map(|mut d| {
@@ -81,9 +86,29 @@ pub fn export(ext: &str, doc: &Document) -> Option<Result<Vec<u8>, String>> {
         "odt" => odt::export(doc),
         "ott" => odt::export_template(doc),
         "fodt" => odt::export_flat(doc),
-        "tex" | "latex" | "ltx" => Ok(latex::export(doc).into_bytes()),
+        "tex" | "latex" | "ltx" => latex_export(doc),
         _ => return None,
     })
+}
+
+#[cfg(feature = "latex")]
+fn latex_import(bytes: &[u8]) -> Result<Document, String> {
+    Ok(latex::import(bytes))
+}
+
+#[cfg(feature = "latex")]
+fn latex_export(doc: &Document) -> Result<Vec<u8>, String> {
+    Ok(latex::export(doc).into_bytes())
+}
+
+#[cfg(not(feature = "latex"))]
+fn latex_import(_bytes: &[u8]) -> Result<Document, String> {
+    Err("LaTeX files aren't supported here".into())
+}
+
+#[cfg(not(feature = "latex"))]
+fn latex_export(_doc: &Document) -> Result<Vec<u8>, String> {
+    Err("LaTeX files aren't supported here".into())
 }
 
 /// How [`export_with`] writes a copy.

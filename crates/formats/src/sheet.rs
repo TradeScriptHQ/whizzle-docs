@@ -1,7 +1,11 @@
-//! Spreadsheets as mail-merge recipient lists via `craft-ods`, `craft-xls`, and `craft-xlsx`.
+//! Spreadsheets as mail-merge recipient lists via `craft-ods`, `craft-xls`, and `craft-xlsx`. Without the `sheet`
+//! feature (Whizzle's web editor) a workbook is recognised but not read: the list has to be a .csv.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+#[cfg(feature = "sheet")]
+use std::collections::BTreeMap;
+use std::collections::{HashMap, HashSet};
 
+#[cfg(feature = "sheet")]
 use craft_sheet::{CellRef, Value};
 
 pub const EXTENSIONS: &[&str] = &["xlsx", "xlsm", "xls", "ods"];
@@ -27,6 +31,7 @@ pub fn is_extension(ext: &str) -> bool {
     EXTENSIONS.contains(&ext.as_str())
 }
 
+#[cfg(feature = "sheet")]
 pub fn detect(bytes: &[u8]) -> Option<Kind> {
     if craft_xls::is_xls(bytes) {
         return Some(Kind::Xls);
@@ -44,6 +49,7 @@ pub fn detect(bytes: &[u8]) -> Option<Kind> {
     None
 }
 
+#[cfg(feature = "sheet")]
 pub fn sheet_names(bytes: &[u8]) -> Result<Vec<String>, String> {
     if craft_xls::is_xls(bytes) {
         let read = craft_xls::read(bytes).map_err(|e| e.to_string())?;
@@ -60,6 +66,7 @@ pub fn sheet_names(bytes: &[u8]) -> Result<Vec<String>, String> {
     Err("not an Excel or OpenDocument spreadsheet".into())
 }
 
+#[cfg(feature = "sheet")]
 pub fn read_rows(bytes: &[u8], pick: Pick<'_>) -> Result<(Vec<String>, Vec<Vec<String>>), String> {
     if craft_xls::is_xls(bytes) {
         let read = craft_xls::read(bytes).map_err(|e| e.to_string())?;
@@ -109,6 +116,31 @@ pub fn read_rows(bytes: &[u8], pick: Pick<'_>) -> Result<(Vec<String>, Vec<Vec<S
     Err("not an Excel or OpenDocument spreadsheet".into())
 }
 
+/// Without the `sheet` feature: a binary or zipped workbook, which can't be read here.
+#[cfg(not(feature = "sheet"))]
+pub fn detect(bytes: &[u8]) -> Option<Kind> {
+    if bytes.starts_with(&[0xD0, 0xCF, 0x11, 0xE0]) {
+        Some(Kind::Xls)
+    } else if bytes.starts_with(b"PK") {
+        Some(Kind::Xlsx)
+    } else {
+        None
+    }
+}
+
+#[cfg(not(feature = "sheet"))]
+const OFF: &str = "spreadsheet recipient lists aren't supported here; save the list as .csv and select it again";
+
+#[cfg(not(feature = "sheet"))]
+pub fn sheet_names(_bytes: &[u8]) -> Result<Vec<String>, String> {
+    Err(OFF.into())
+}
+
+#[cfg(not(feature = "sheet"))]
+pub fn read_rows(_bytes: &[u8], _pick: Pick<'_>) -> Result<(Vec<String>, Vec<Vec<String>>), String> {
+    Err(OFF.into())
+}
+
 #[cfg(feature = "test-support")]
 #[doc(hidden)]
 pub fn xls_fixture(sheets: &[(&str, Vec<Vec<String>>)]) -> Result<Vec<u8>, String> {
@@ -144,6 +176,7 @@ pub fn field_names(row: &[String]) -> Vec<String> {
     out
 }
 
+#[cfg(feature = "sheet")]
 fn resolve(names: &[String], pick: Pick<'_>) -> Result<usize, String> {
     match pick {
         Pick::Index(i) => (i < names.len()).then_some(i).ok_or_else(|| "no such sheet".into()),
@@ -155,6 +188,7 @@ fn resolve(names: &[String], pick: Pick<'_>) -> Result<usize, String> {
     }
 }
 
+#[cfg(feature = "sheet")]
 fn clamp_cell(mut s: String) -> String {
     if s.chars().count() > MAX_CELL_CHARS {
         s = s.chars().take(MAX_CELL_CHARS).collect();
@@ -162,6 +196,7 @@ fn clamp_cell(mut s: String) -> String {
     s
 }
 
+#[cfg(feature = "sheet")]
 fn format_value(v: &Value) -> String {
     match v {
         Value::Empty => String::new(),
@@ -178,6 +213,7 @@ fn format_value(v: &Value) -> String {
     }
 }
 
+#[cfg(feature = "sheet")]
 fn cells_to_rows<C>(cells: &BTreeMap<CellRef, C>, fmt: impl Fn(&C) -> String) -> Vec<Vec<String>> {
     let mut grid: BTreeMap<(u32, u32), String> = BTreeMap::new();
     for (r, c) in cells {
@@ -191,6 +227,7 @@ fn cells_to_rows<C>(cells: &BTreeMap<CellRef, C>, fmt: impl Fn(&C) -> String) ->
     grid_to_rows(&grid)
 }
 
+#[cfg(feature = "sheet")]
 fn grid_to_rows(grid: &BTreeMap<(u32, u32), String>) -> Vec<Vec<String>> {
     let mut by_row: BTreeMap<u32, BTreeMap<u32, String>> = BTreeMap::new();
     for ((r, c), v) in grid {
