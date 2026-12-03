@@ -11,6 +11,7 @@ pub mod controls;
 pub mod design;
 pub mod draw;
 pub mod edit;
+pub mod live;
 pub mod equation;
 pub mod fields;
 pub mod file;
@@ -67,6 +68,7 @@ pub fn registry() -> Registry {
     v.extend(caret::specs());
     v.extend(column::specs());
     v.extend(edit::specs());
+    v.extend(live::specs());
     v.extend(paste::specs());
     v.extend(format::specs());
     v.extend(font::specs());

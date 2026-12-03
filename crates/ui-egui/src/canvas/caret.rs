@@ -140,6 +140,26 @@ fn step(app: &mut WordApp, request: LookRequest) -> Look {
     l
 }
 
+/// Others editing the document live (Whizzle TS-769): each one's caret in their colour, with their
+/// name in a small flag above it, as Google Docs shows them.
+fn paint_peers(app: &WordApp, ui: &Ui, layout: &DocLayout, pages: &[PlacedPage]) {
+    let painter = ui.painter();
+    for peer in app.session.live_peers() {
+        let Some(head) = &peer.head else { continue };
+        let Some(caret) = layout.caret_on(head, app.session.page_hint) else { continue };
+        let Some(placed) = pages.iter().find(|placed| placed.page == caret.page) else { continue };
+        let top = placed.to_screen(Point::new(f64::from(caret.x), f64::from(caret.top)));
+        let height = caret.height.max(caret.width) * placed.scale as f32;
+        let color = Color32::from_rgb(peer.color[0], peer.color[1], peer.color[2]);
+        painter.rect_filled(Rect::from_min_size(top, vec2(2.0, height)), 0.0, color);
+        let name = painter.layout_no_wrap(peer.name.clone(), egui::FontId::proportional(11.0), Color32::WHITE);
+        let size = name.size() + vec2(8.0, 2.0);
+        let flag = Rect::from_min_size(pos2(top.x, top.y - size.y), size);
+        painter.rect_filled(flag, 2.0, color);
+        painter.galley(flag.min + vec2(4.0, 1.0), name, Color32::WHITE);
+    }
+}
+
 /// Paints the caret, its glide and fade, and the composition, over the pages of `body`; reports
 /// the editor to the input method with this pass's final caret.
 pub(crate) fn paint_caret(app: &mut WordApp, ui: &mut Ui, pass: &ToolPass, body: &PageBody<'_>, motion: MotionMode) {
@@ -150,6 +170,7 @@ pub(crate) fn paint_caret(app: &mut WordApp, ui: &mut Ui, pass: &ToolPass, body:
     // active window: a window in the background asks for no frames to blink it (#7674).
     let active = focused && ctx.input(|input| input.focused);
     let doc = app.session.layout();
+    paint_peers(app, ui, &doc, body.pages);
     let Some(pl) = place(app, &doc, body.pages) else { return };
 
     let zoom_key = body.view.zoom.to_bits();

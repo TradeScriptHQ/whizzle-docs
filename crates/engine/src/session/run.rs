@@ -83,6 +83,8 @@ impl Session {
         let waiting_before = (self.pending.clone(), self.pending_at.clone());
         let result = self.run_command(id, params);
         if result.is_ok() {
+            // Shared with everyone editing live (TS-769).
+            self.live_after_command();
             self.settle_carried(carried_before);
         } else if self.document_id == document_before {
             (self.pending, self.pending_at) = waiting_before;

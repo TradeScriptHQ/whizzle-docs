@@ -11,6 +11,7 @@ use wordcraft_layout::{DocLayout, LayoutCache, LayoutOptions, ViewMode};
 use crate::{CmdError, ImeEditOutcome, Registry};
 
 mod documents;
+pub mod live;
 mod views;
 pub use documents::{DocInfo, DocState};
 use documents::{document_id_mark, next_document_id, untitled_name};
@@ -272,6 +273,9 @@ pub struct Session {
     order: Vec<u64>,
     /// Untitled documents made so far, for the next one's name (`Document3`).
     untitled_count: u32,
+    /// The shared document a host opened this one as, when several people edit it at once
+    /// (Whizzle TS-769; [`live`]). Opening another document ends it.
+    pub(crate) live: Option<Box<live::LiveSession>>,
 }
 
 impl Session {

@@ -133,10 +133,16 @@ impl Session {
     }
 
     pub fn can_undo(&self) -> bool {
+        if let Some(can) = self.live_can_step(false) {
+            return can;
+        }
         !self.history.is_empty()
     }
 
     pub fn can_redo(&self) -> bool {
+        if let Some(can) = self.live_can_step(true) {
+            return can;
+        }
         !self.redo.is_empty()
     }
 
@@ -206,6 +212,9 @@ impl Session {
     /// the redo snapshot, replaces the body identity, refreshes equation editing and touches layout.
     pub fn undo(&mut self) -> bool {
         self.typing_open = false;
+        if self.is_live() {
+            return self.live_step(false);
+        }
         // Undoing the automatic capitalisation's own step makes its word an exception; any
         // other Undo forgets the capital.
         let steps = self.history.len() as u64 + self.undo_evicted;
@@ -239,6 +248,9 @@ impl Session {
     /// refreshing equation editing and touching layout.
     pub fn redo(&mut self) -> bool {
         self.typing_open = false;
+        if self.is_live() {
+            return self.live_step(true);
+        }
         let Some(u) = self.redo.pop().map(Arc::unwrap_or_clone) else { return false };
         let cur = Undo {
             label: u.label.clone(),

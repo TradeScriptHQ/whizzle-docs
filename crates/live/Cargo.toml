@@ -1,0 +1,17 @@
+[package]
+name = "wordcraft-live"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Live co-editing of WordCraft documents: a document mirrored in a Yjs (yrs) document, so several editors' changes merge."
+
+[lints]
+workspace = true
+
+[dependencies]
+wordcraft-doc = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+yrs = "=0.26.0"
+
+[dev-dependencies]
