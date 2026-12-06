@@ -4,7 +4,7 @@
 # release always matches code anyone can check out.
 set -eu
 cd "$(dirname "$0")/.."
-repository=TradeScriptHQ/whizzleword
+repository=TradeScriptHQ/whizzle-docs
 if [ -n "$(git status --porcelain)" ]; then
   echo "The working tree has changes; commit them first." >&2
   exit 1
